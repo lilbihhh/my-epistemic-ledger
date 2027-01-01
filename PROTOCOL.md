@@ -204,7 +204,7 @@ signers      = distinct signer public keys, in order of first appearance
 merkle_roots = one object per checkpoint: session_id, checkpoint_index, root, leaf_count
 ```
 
-A verifier MUST run section 8 on `entries` and MUST check `head`. When `merkle_roots` is present it MUST match the checkpoint entries. No other file is required.
+A verifier MUST run section 8 on `entries` and MUST check `head`. When `merkle_roots` is present it MUST match the checkpoint entries. When `signers` is present it MUST match the distinct signer public keys of the entries, in order of first appearance. No other file is required.
 
 ## 10. Versioning and compatibility
 

@@ -200,7 +200,12 @@ def verify_entries(entries: list[dict[str, Any]], *, label: str) -> VerifyResult
                 index,
                 "prev_hash does not match the previous entry's hash",
             )
-        computed = entry_hash(entry)
+        try:
+            computed = entry_hash(entry)
+        except (ValueError, TypeError, RecursionError) as exc:
+            return _semantic_failure(
+                label, index, f"entry is not strict JSON: {type(exc).__name__}"
+            )
         if entry.get("hash") != computed:
             return VerifyResult(
                 ok=False,
