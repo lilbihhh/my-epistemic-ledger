@@ -146,6 +146,8 @@ def _parse_line(line: str) -> tuple[dict[str, Any] | None, Mismatch | None, str 
         parsed = json.loads(line)
     except json.JSONDecodeError as exc:
         return None, (None, line[:80]), f"invalid JSON: {exc.msg}"
+    except (ValueError, RecursionError) as exc:
+        return None, (None, line[:80]), f"invalid JSON: {type(exc).__name__}"
     if not isinstance(parsed, dict):
         found = type(parsed).__name__
         return None, ("object", found), "entry is not a JSON object"
@@ -167,7 +169,13 @@ def _chain_problem(
             "prev_hash does not match the previous entry's hash",
             (previous_hash, str(found_prev)),
         )
-    computed = entry_hash(parsed)
+    try:
+        computed = entry_hash(parsed)
+    except (ValueError, TypeError, RecursionError) as exc:
+        return (
+            f"entry is not strict JSON: {type(exc).__name__}",
+            (None, None),
+        )
     stored = parsed.get("hash")
     if stored != computed:
         return "stored hash does not match the entry contents", (computed, str(stored))
@@ -191,6 +199,16 @@ def _check_entry(
     return None, entry_hash(parsed or {})
 
 
+def _read_ledger(ledger_path: Path) -> str:
+    """Read a ledger as UTF-8, reporting unreadable files as ledger errors."""
+    try:
+        return ledger_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise LedgerError(f"ledger is not valid UTF-8: byte {exc.start}") from exc
+    except OSError as exc:
+        raise LedgerError(f"could not read ledger {ledger_path}: {exc.strerror or exc}") from exc
+
+
 def verify(path: str | Path) -> VerifyResult:
     """Walk the chain and stop at the first entry that does not check out.
 
@@ -202,7 +220,10 @@ def verify(path: str | Path) -> VerifyResult:
     ledger_path = Path(path)
     if not ledger_path.exists():
         return _failure(ledger_path, None, 0, "ledger file not found", (None, None))
-    text = ledger_path.read_text(encoding="utf-8")
+    try:
+        text = _read_ledger(ledger_path)
+    except LedgerError as exc:
+        return _failure(ledger_path, None, 0, str(exc), (None, None))
     if text.strip() == "":
         return VerifyResult(
             ok=True,
@@ -237,7 +258,7 @@ def read_entries(path: str | Path) -> list[dict[str, Any]]:
     ledger_path = Path(path)
     if not ledger_path.exists():
         raise LedgerError(f"ledger not found: {ledger_path}")
-    text = ledger_path.read_text(encoding="utf-8")
+    text = _read_ledger(ledger_path)
     if text.strip() == "":
         return []
     entries: list[dict[str, Any]] = []
@@ -248,6 +269,8 @@ def read_entries(path: str | Path) -> list[dict[str, Any]]:
             parsed = json.loads(line)
         except json.JSONDecodeError as exc:
             raise LedgerError(f"invalid JSON at index {index}: {exc.msg}") from exc
+        except (ValueError, RecursionError) as exc:
+            raise LedgerError(f"invalid JSON at index {index}: {type(exc).__name__}") from exc
         if not isinstance(parsed, dict):
             raise LedgerError(f"entry {index} is not a JSON object")
         entries.append(parsed)

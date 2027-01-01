@@ -100,13 +100,20 @@ def verify_bundle_document(document: dict[str, Any]) -> VerifyResult:
     roots = _roots_match(document, entries)
     if roots is not None:
         return _bundle_failure(roots)
+    if "signers" in document and document["signers"] != build_bundle(entries)["signers"]:
+        return _bundle_failure("bundle signers do not match the entry signers")
     return result
 
 
 def load_bundle(path: str) -> dict[str, Any]:
     """Read a bundle JSON file."""
-    with open(path, encoding="utf-8") as handle:
-        loaded = json.load(handle)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded = json.load(handle)
+    except OSError as exc:
+        raise LedgerError(f"could not read bundle {path}: {exc.strerror or exc}") from exc
+    except (ValueError, RecursionError) as exc:
+        raise LedgerError(f"bundle {path} is not valid JSON: {exc}") from exc
     if not isinstance(loaded, dict):
         raise LedgerError("bundle file is not a JSON object")
     return loaded

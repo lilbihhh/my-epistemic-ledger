@@ -238,7 +238,17 @@ pylint epistemic_ledger tests main.py
 pytest -q
 ```
 
-GitHub Actions runs that lint and the tests on Python 3.11 and 3.12. Current LangGraph requires 3.11, so the older 3.8–3.10 pylint matrix is gone.
+Build and lint the web app with:
+
+```bash
+npm ci --include=dev
+npm run lint
+npm run build
+```
+
+Vercel deploys the web app using the `nextjs` framework selected in `vercel.json`.
+
+GitHub Actions runs that lint and the tests on Python 3.11 and 3.12, and builds the web app. Current LangGraph requires 3.11, so the older 3.8–3.10 pylint matrix is gone.
 
 Tests cover the hash link, a hand-edited line, a bad Ed25519 signature, an out-of-order step, the published test vectors, a deleted middle entry, provider selection with no network, and a full mock run whose stored score matches `score_claims` recomputed from the evidence entries.
 
